@@ -24,6 +24,7 @@
 * Set the `custom-theme-sso-first` login theme on new tenant realms by default; configurable with `KC_REALM_LOGIN_THEME`
   (an empty value keeps the Keycloak default theme), existing realms are not changed
   ([MGRTENANT-85](https://folio-org.atlassian.net/browse/MGRTENANT-85))
+* Handle brief connectivity interruptions during Postgres reboots (EUREKA-935)
 
 ---
 
