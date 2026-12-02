@@ -3,6 +3,7 @@ package org.folio.tm.integration.keycloak;
 import static java.lang.Boolean.FALSE;
 import static java.lang.Boolean.TRUE;
 import static java.util.Optional.ofNullable;
+import static org.folio.security.integration.keycloak.service.SecureStoreKeyProvider.GLOBAL_SECTION;
 import static org.springframework.util.CollectionUtils.isEmpty;
 import static org.springframework.util.StringUtils.hasText;
 
@@ -102,6 +103,23 @@ public class KeycloakRealmService {
     } catch (WebApplicationException exception) {
       throw new KeycloakException("Failed to delete realm for tenant: " + name, exception);
     }
+  }
+
+  /**
+   * Deletes client secrets of the tenant realm from the secret store.
+   *
+   * <p>A failure is logged and skipped, so it does not interrupt tenant deletion. Secrets of the
+   * {@code master} realm are global and are never deleted.</p>
+   *
+   * @param name - tenant name as {@link String} object
+   */
+  public void deleteClientSecrets(String name) {
+    if (GLOBAL_SECTION.equals(name)) {
+      log.warn("Client secrets of the global section are not deleted: realm = {}", name);
+      return;
+    }
+
+    keycloakClientServices.forEach(clientService -> deleteClientSecret(clientService, name));
   }
 
   /**
@@ -260,6 +278,15 @@ public class KeycloakRealmService {
     realm.setId(tenant.getId().toString());
     realm.setRealm(realmName);
     return realm;
+  }
+
+  private static void deleteClientSecret(KeycloakClientService clientService, String realm) {
+    try {
+      clientService.deleteClientSecret(realm);
+    } catch (RuntimeException exception) {
+      log.warn("Failed to delete client secret: realm = {}, clientService = {}",
+        realm, clientService.getClass().getSimpleName(), exception);
+    }
   }
 
   private RealmRepresentation createRealmInternal(Tenant tenant) {

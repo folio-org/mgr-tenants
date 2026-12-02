@@ -25,6 +25,9 @@
   (an empty value keeps the Keycloak default theme), existing realms are not changed
   ([MGRTENANT-85](https://folio-org.atlassian.net/browse/MGRTENANT-85))
 * Handle brief connectivity interruptions during Postgres reboots (EUREKA-935)
+* Delete the tenant's Keycloak client secrets (login, module-to-module, impersonation, password reset) from the
+  secret store when the tenant is deleted; a failed deletion is logged as a warning and does not stop tenant deletion
+  ([MGRTENANT-89](https://folio-org.atlassian.net/browse/MGRTENANT-89))
 
 ---
 

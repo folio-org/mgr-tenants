@@ -216,6 +216,15 @@ class ModuleClientServiceTest {
     verify(realmResource, atLeastOnce()).clients();
   }
 
+  @Test
+  void deleteClientSecret_positive() {
+    when(keycloakRealmSetupProperties.getM2mClient()).thenReturn(moduleClientProperties());
+
+    moduleClientService.deleteClientSecret(TENANT_NAME);
+
+    verify(clientSecretService).deleteClientSecret(TENANT_NAME, CLIENT_ID);
+  }
+
   private static KeycloakClientProperties moduleClientProperties() {
     var keycloakClientProperties = new KeycloakClientProperties();
     keycloakClientProperties.setClientId(CLIENT_ID);

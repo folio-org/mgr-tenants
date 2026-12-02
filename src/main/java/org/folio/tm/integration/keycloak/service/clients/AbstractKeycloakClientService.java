@@ -54,6 +54,11 @@ public abstract class AbstractKeycloakClientService implements KeycloakClientSer
     return clientRepresentation;
   }
 
+  @Override
+  public void deleteClientSecret(String realm) {
+    clientSecretService.deleteClientSecret(realm, getClientId(realm));
+  }
+
   private static String getKeycloakClientId(String realm, Response response, String clientId) {
     return Optional.ofNullable(response.getHeaders())
       .map(headers -> headers.get(HttpHeaders.LOCATION))

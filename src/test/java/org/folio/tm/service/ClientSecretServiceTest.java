@@ -51,4 +51,13 @@ class ClientSecretServiceTest {
     var secret = clientSecretService.getOrCreateClientSecret(REALM_NAME, CLIENT_ID);
     assertEquals(SECRET, secret);
   }
+
+  @Test
+  void deleteClientSecret_positive() {
+    when(secureStoreKeyProvider.tenantStoreKey(REALM_NAME, CLIENT_ID)).thenReturn("x_y_z");
+
+    clientSecretService.deleteClientSecret(REALM_NAME, CLIENT_ID);
+
+    verify(secureStore).delete("x_y_z");
+  }
 }
