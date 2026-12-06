@@ -20,6 +20,10 @@ public class ClientSecretService {
       .orElseGet(() -> generateAndSaveSecret(key));
   }
 
+  public void deleteClientSecret(String realm, String clientId) {
+    secureStore.delete(secureStoreKeyProvider.tenantStoreKey(realm, clientId));
+  }
+
   private String generateAndSaveSecret(String key) {
     var secret = generateSecret(setupProperties.getClientSecretLength());
     secureStore.set(key, secret);

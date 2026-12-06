@@ -9,6 +9,7 @@ import static org.folio.tm.support.TestUtils.readString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -472,6 +473,38 @@ class KeycloakRealmServiceTest {
         .isInstanceOf(KeycloakException.class)
         .hasMessage("Failed to delete realm for tenant: " + TENANT_NAME)
         .hasCauseInstanceOf(InternalServerErrorException.class);
+    }
+  }
+
+  @Nested
+  @DisplayName("deleteClientSecrets")
+  class DeleteClientSecrets {
+
+    @Test
+    void positive() {
+      keycloakRealmService.deleteClientSecrets(TENANT_NAME);
+
+      verify(keycloakClientService).deleteClientSecret(TENANT_NAME);
+    }
+
+    @Test
+    void positive_failureIsLoggedAndNextClientIsProcessed() {
+      var nextClientService = mock(KeycloakClientService.class);
+      var service = new KeycloakRealmService(keycloak, jsonHelper,
+        List.of(keycloakClientService, nextClientService), List.of(keycloakRealmRoleService), props);
+      doThrow(new IllegalStateException("Secret store is not available"))
+        .when(keycloakClientService).deleteClientSecret(TENANT_NAME);
+
+      service.deleteClientSecrets(TENANT_NAME);
+
+      verify(nextClientService).deleteClientSecret(TENANT_NAME);
+    }
+
+    @Test
+    void positive_masterRealmIsSkipped() {
+      keycloakRealmService.deleteClientSecrets("master");
+
+      verifyNoInteractions(keycloakClientService);
     }
   }
 

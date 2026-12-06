@@ -146,6 +146,15 @@ class LoginClientServiceTest {
     verify(jsonHelper, times(4)).asJsonString(any());
   }
 
+  @Test
+  void deleteClientSecret_positive() {
+    when(keycloakRealmSetupProperties.getLoginClientId(TENANT_NAME)).thenReturn(CLIENT_ID);
+
+    loginClientService.deleteClientSecret(TENANT_NAME);
+
+    verify(clientSecretService).deleteClientSecret(TENANT_NAME, CLIENT_ID);
+  }
+
   private static Headers<Object> responseHeaders() {
     var responseHeaders = new Headers<>();
     responseHeaders.add(LOCATION, format("https://keycloak:8443/admin/realms/%s/clients/%s", TENANT_NAME, CLIENT_UUID));

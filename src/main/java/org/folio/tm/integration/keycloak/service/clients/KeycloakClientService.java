@@ -11,4 +11,11 @@ public interface KeycloakClientService {
    * @return {@link ClientRepresentation} object
    */
   ClientRepresentation setupClient(String realm);
+
+  /**
+   * Deletes the client secret for given realm name from the secret store.
+   *
+   * @param realm - Keycloak realm name
+   */
+  void deleteClientSecret(String realm);
 }
