@@ -30,6 +30,7 @@ import java.util.function.Supplier;
 import java.util.stream.StreamSupport;
 import lombok.SneakyThrows;
 import org.apache.commons.collections4.CollectionUtils;
+import org.folio.security.integration.keycloak.service.SecureStoreKeyProvider;
 import org.folio.test.extensions.EnableKeycloakDataImport;
 import org.folio.test.extensions.EnableKeycloakSecurity;
 import org.folio.test.extensions.EnableKeycloakTlsMode;
@@ -40,6 +41,7 @@ import org.folio.tm.support.KeycloakTestClientConfiguration;
 import org.folio.tm.support.KeycloakTestClientConfiguration.ClientCredentials;
 import org.folio.tm.support.KeycloakTestClientConfiguration.KeycloakTestClient;
 import org.folio.tm.support.KeycloakTestClientConfiguration.UserCredentials;
+import org.folio.tools.store.SecureStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,8 +71,13 @@ class KeycloakInteractionsIT extends BaseIntegrationTest {
   private static final String TEST_USER_POLICY_ID = UUID.randomUUID().toString();
   private static final UUID TENANT_ID = UUID.fromString("12a50c0a-b3b7-4992-bd70-442ac1d8e212");
   private static final String FOLIO_USER_ID = UUID.randomUUID().toString();
+  private static final String MODULE_CLIENT_ID = "sidecar-module-access-client";
+  private static final String IMPERSONATION_CLIENT_ID = "impersonation-client";
+  private static final String PASSWORD_RESET_CLIENT_ID = "password-reset-client";
   @Autowired private Keycloak keycloak;
   @Autowired private KeycloakTestClient kcTestClient;
+  @Autowired private SecureStore secureStore;
+  @Autowired private SecureStoreKeyProvider secureStoreKeyProvider;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -94,7 +101,7 @@ class KeycloakInteractionsIT extends BaseIntegrationTest {
 
   @Test
   void moduleAccessClientCheck() {
-    var clientCredentials = ClientCredentials.of("sidecar-module-access-client", "supersecret");
+    var clientCredentials = clientCredentials(MODULE_CLIENT_ID);
     var accessToken = kcTestClient.login(TENANT, clientCredentials.asTokenRequestBody());
 
     assertThat(kcTestClient.verifyToken(TENANT, accessToken, "/bar/entities#GET")).isEqualTo(OK);
@@ -107,7 +114,7 @@ class KeycloakInteractionsIT extends BaseIntegrationTest {
   @Test
   void userAuthorizationCheck() {
     var loginClientId = TENANT + "-login-application";
-    var clientCredentials = ClientCredentials.of(loginClientId, "supersecret");
+    var clientCredentials = clientCredentials(loginClientId);
     var loginCredentials = UserCredentials.of("test_user", "test_user-password");
     var accessToken = kcTestClient.login(TENANT, loginCredentials.asTokenRequestBody(clientCredentials));
 
@@ -125,7 +132,7 @@ class KeycloakInteractionsIT extends BaseIntegrationTest {
 
   @Test
   void userCanBeImpersonated() {
-    var impersonationClientCredentials = ClientCredentials.of("impersonation-client", "supersecret");
+    var impersonationClientCredentials = clientCredentials(IMPERSONATION_CLIENT_ID);
     var accessToken = kcTestClient.impersonateUser(TENANT, "test_user", impersonationClientCredentials);
 
     var parsedTokenTree = parseToken(accessToken);
@@ -143,7 +150,7 @@ class KeycloakInteractionsIT extends BaseIntegrationTest {
   @Test
   void loginClientCanIntrospectUserToken() {
     var loginClientId = TENANT + "-login-application";
-    var clientCredentials = ClientCredentials.of(loginClientId, "supersecret");
+    var clientCredentials = clientCredentials(loginClientId);
     var loginCredentials = UserCredentials.of("test_user", "test_user-password");
     var accessToken = kcTestClient.login(TENANT, loginCredentials.asTokenRequestBody(clientCredentials));
 
@@ -156,10 +163,10 @@ class KeycloakInteractionsIT extends BaseIntegrationTest {
   @Test
   void loginClientCanIntrospectImpersonatedToken() {
     var loginClientId = TENANT + "-login-application";
-    var impersonationClientCredentials = ClientCredentials.of("impersonation-client", "supersecret");
+    var impersonationClientCredentials = clientCredentials(IMPERSONATION_CLIENT_ID);
     var accessToken = kcTestClient.impersonateUser(TENANT, "test_user", impersonationClientCredentials);
 
-    var loginClientCredentials = ClientCredentials.of(loginClientId, "supersecret");
+    var loginClientCredentials = clientCredentials(loginClientId);
     var introspectionResult = kcTestClient.introspectToken(TENANT, loginClientCredentials, accessToken);
 
     assertThat(introspectionResult.path("active").asBoolean()).isTrue();
@@ -169,13 +176,21 @@ class KeycloakInteractionsIT extends BaseIntegrationTest {
   @Test
   void passwordResetTokenCanBeRetrieved() {
     var loginRequest = Map.of(
-      "client_id", "password-reset-client",
-      "client_secret", "supersecret",
+      "client_id", PASSWORD_RESET_CLIENT_ID,
+      "client_secret", clientSecret(PASSWORD_RESET_CLIENT_ID),
       "grant_type", "client_credentials",
       "passwordResetActionId", UUID.randomUUID().toString());
 
     var passwordResetToken = kcTestClient.login(TENANT, loginRequest);
     assertThat(passwordResetToken).isNotNull();
+  }
+
+  private ClientCredentials clientCredentials(String clientId) {
+    return ClientCredentials.of(clientId, clientSecret(clientId));
+  }
+
+  private String clientSecret(String clientId) {
+    return secureStore.get(secureStoreKeyProvider.tenantStoreKey(TENANT, clientId));
   }
 
   private static Tenant tenant() {

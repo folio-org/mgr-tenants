@@ -26,5 +26,6 @@ public class KeycloakTenantListener implements TenantServiceListener {
   public void onTenantDelete(String tenantName) {
     log.debug("Running Keycloak event 'onTenantDelete' for tenant {}", tenantName);
     keycloakRealmService.deleteRealm(tenantName);
+    keycloakRealmService.deleteClientSecrets(tenantName);
   }
 }

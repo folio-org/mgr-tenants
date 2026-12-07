@@ -27,7 +27,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.folio.common.utils.CollectionUtils;
+import org.folio.security.integration.keycloak.service.SecureStoreKeyProvider;
 import org.folio.test.extensions.EnableKeycloakDataImport;
 import org.folio.test.extensions.EnableKeycloakSecurity;
 import org.folio.test.extensions.EnableKeycloakTlsMode;
@@ -43,6 +45,7 @@ import org.folio.tm.support.KeycloakTestClientConfiguration;
 import org.folio.tm.support.KeycloakTestClientConfiguration.KeycloakTestClient;
 import org.folio.tm.support.TestConstants;
 import org.folio.tm.support.TestUtils;
+import org.folio.tools.store.SecureStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
@@ -81,6 +84,8 @@ class TenantKeycloakIT extends BaseIntegrationTest {
   @Autowired private TenantRepository repository;
   @Autowired private KeycloakTestClient keycloakTestClient;
   @Autowired private KeycloakRealmSetupProperties keycloakRealmProps;
+  @Autowired private SecureStore secureStore;
+  @Autowired private SecureStoreKeyProvider secureStoreKeyProvider;
 
   @BeforeAll
   static void beforeAll(@Autowired ApplicationContext applicationContext) {
@@ -275,6 +280,8 @@ class TenantKeycloakIT extends BaseIntegrationTest {
   void deleteTenant_positive() throws Exception {
     var existing = repository.findById(TENANT_ID);
     assertTrue(existing.isPresent());
+    var clientSecretKeys = clientSecretKeys(TENANT1.getName());
+    clientSecretKeys.forEach(key -> secureStore.set(key, "secret"));
 
     mockMvc.perform(MockMvcRequestBuilders.delete("/tenants/{id}", TENANT_ID)
         .header(TOKEN, keycloakTestClient.loginAsFolioAdmin()))
@@ -282,6 +289,7 @@ class TenantKeycloakIT extends BaseIntegrationTest {
 
     repository.findById(TENANT_ID)
       .ifPresent(tenantEntity -> Assertions.fail("Tenant is not deleted: " + TENANT_ID));
+    assertThat(clientSecretKeys).allSatisfy(key -> assertThat(secureStore.lookup(key)).isEmpty());
   }
 
   @Test
@@ -335,6 +343,16 @@ class TenantKeycloakIT extends BaseIntegrationTest {
       .filter(mapper -> mapper.getName().equals(name))
       .findFirst()
       .orElseThrow(() -> new AssertionError("Failed to find protocol mapper by name: " + name));
+  }
+
+  private List<String> clientSecretKeys(String tenantName) {
+    return Stream.of(
+        keycloakRealmProps.getLoginClientId(tenantName),
+        keycloakRealmProps.getM2mClient().getClientId(),
+        keycloakRealmProps.getImpersonationClient(),
+        keycloakRealmProps.getPasswordResetClient().getClientId())
+      .map(clientId -> secureStoreKeyProvider.tenantStoreKey(tenantName, clientId))
+      .toList();
   }
 
   private void checkImpersonationClient(String tenantName) {
